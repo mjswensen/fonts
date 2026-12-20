@@ -1,0 +1,130 @@
+default_profile = "B"
+
+# One-based positions in the printed row for each character.
+[samples]
+a = [1, 3]
+e = [2, 3]
+g = [1]
+i = [1]
+M = [3]
+I = [1]
+6 = [2]
+8 = [1]
+"?" = [2]
+"&" = [2]
+
+[extra_bottom]
+"U0036-2" = 18
+"U002C-2" = 20
+"U003B-1" = 45
+"U005D-2" = 20
+"U007B-1" = 16
+"U007B-2" = 16
+"U007B-3" = 16
+"U007B-4" = 16
+"U007D-4" = 18
+"U0023-1" = 16
+"U007C-2" = 20
+"U20AC-1" = 16
+"U00A3-1" = 20
+
+[extra_top]
+"U0059-3" = 28
+"U0024-1" = 16
+"U0024-2" = 16
+"U005E-3" = 20
+
+[overrides]
+"U0057-1" = { left = 45 }
+"U006F-1" = { left = 100 }
+"U0045-4" = { right = 260 }
+"U0040-1" = { left = 105 }
+"U0063-3" = { cutoff = 232 }
+"U003A-2" = { cutoff = 236, inset = 0.5 }
+"U003A-3" = { cutoff = 231, inset = 0.5 }
+
+# Original scan coordinates, page 5. Joined cross strokes.
+[ligatures]
+th = [[445, 1120, 845, 1360], [2670, 1120, 3070, 1360]]
+ff = [[400, 2860, 800, 3100], [2680, 2860, 3080, 3100]]
+
+# Measurements in scan pixels. Positive drop extends below the baseline.
+[metrics]
+em = 160
+space = 130
+bearing = 6
+baseline_variation = 0.14
+
+[bearings]
+i = 12
+l = 12
+j = 5
+t = 3
+f = 3
+"." = 10
+"," = 8
+"'" = 9
+"!" = 11
+":" = 10
+
+[drop]
+g = 45
+j = 50
+p = 53
+q = 48
+y = 57
+Q = 10
+"," = 29
+";" = 28
+"_" = 18
+ff = 12
+
+[kerning]
+To = -17
+Ta = -13
+Te = -13
+Ty = -10
+Yo = -11
+Wa = -7
+AV = -10
+rt = -4
+re = -6
+ro = -6
+oo = -4
+ly = -5
+he = -4
+tt = -4
+
+# First-choice forms; subsequent alternates follow worksheet order.
+[preferred]
+a = 1
+b = 3
+c = 3
+d = 2
+e = 2
+g = 1
+h = 3
+m = 2
+o = 2
+p = 2
+t = 2
+A = 2
+M = 3
+O = 3
+"6" = 2
+"8" = 1
+"?" = 2
+"&" = 2
+
+# Capture pale strokes first, then inset the contour in scan pixels.
+[profiles.A]
+sigma = 1.3
+cutoff = 222
+inset = 1.45
+tolerance = 0.22
+
+[profiles.B]
+sigma = 1.85
+cutoff = 221
+inset = 1.0
+tolerance = 0.45
