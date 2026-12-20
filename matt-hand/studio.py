@@ -12,6 +12,7 @@ from PIL import Image
 
 from proofs import proof
 from review import CONFIG, DEFAULT_PROFILE, ROOT, trace
+from variable import compile_variable
 
 SETTINGS = ROOT / "samples.toml"
 DIST = ROOT / "dist"
@@ -79,8 +80,9 @@ def request(action, data, compile_font, validate):
         compile_font(entries, stage)
         font = stage / FONT
         shape = validate(entries, font)
+        variable = compile_variable(stage, entries, CONFIG.get("weight_offsets", {}), proof=action == "save")
         if action == "draft":
-            return dict(font=base64.b64encode(font.read_bytes()).decode(), previews=previews)
+            return dict(font=base64.b64encode(variable).decode(), previews=previews, entries=entries)
 
         proof(ROOT, font, shape, CONFIG["metrics"]["em"]*10, entries)
         (stage / "previous").mkdir(exist_ok=True)

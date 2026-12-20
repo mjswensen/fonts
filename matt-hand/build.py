@@ -3,7 +3,7 @@
 # dependencies = [
 #   "numpy==2.5.5", "opencv-python-headless==5.1.0.95",
 #   "pillow==13.0.0", "potracer==0.0.4", "pymupdf==1.26.7",
-#   "fonttools==4.69.1", "uharfbuzz==0.57.0", "tomlkit==0.15.3",
+#   "fonttools==4.69.1", "uharfbuzz==0.57.0", "tomlkit==0.15.3", "shapely==2.1.2",
 # ]
 # ///
 """Build the full outline inventory and Matt Hand preview font."""
@@ -28,6 +28,7 @@ from PIL import Image
 
 from proofs import proof
 from review import CONFIG, DEFAULT_PROFILE, ROOT, catalog, trace
+from variable import compile_variable, VARIABLE
 
 DIST = ROOT / "dist"
 OUT = DIST / "sources"
@@ -219,15 +220,21 @@ def build():
     compile_font(entries)
     shape = validate(entries)
     proof(ROOT, FONT, shape, UPM, entries)
+    compile_variable(DIST, entries, CONFIG.get("weight_offsets", {}))
     if old and old != FONT.read_bytes():
         (DIST / "previous").mkdir(exist_ok=True)
         (DIST / "previous" / FONT.name).write_bytes(old)
-    print(f"Validated {FONT}")
+    print(f"Validated {FONT} and {DIST / VARIABLE}")
 
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--playground"]:
         from studio import request
         print(json.dumps(request(sys.argv[2], json.load(sys.stdin), compile_font, validate)))
+    elif sys.argv[1:] == ["--variable"]:
+        entries = json.loads((OUT / "catalog.json").read_text())
+        compile_variable(DIST, entries, CONFIG.get("weight_offsets", {}))
+        validate(entries, DIST / VARIABLE)
+        print(f"Validated {DIST / VARIABLE}")
     else:
         build()

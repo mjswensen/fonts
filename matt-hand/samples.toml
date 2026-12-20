@@ -128,3 +128,7 @@ sigma = 1.85
 cutoff = 221
 inset = 1.0
 tolerance = 0.45
+
+# Optional per-sample weight motion, in font units per edge.
+# Example: "U0061-1" = { 300 = -12, 600 = 24 }
+[weight_offsets]

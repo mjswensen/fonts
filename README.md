@@ -23,6 +23,12 @@ Typed text and comparison files stay in the browser.
 - **Text preview:** type on the page or pick a specimen. Change size, line
   height, alignment and OpenType features. The font picker keeps the text,
   size, leading and feature switches when changing projects.
+- **Weight:** the playground reads the `wght` range and named instances from
+  variable TTFs. Drag the slider or choose a preset, including in the glyph
+  inspector. Compare exposes a second slider for the reference. **Download
+  variable** gets the saved variable font. **Export static TTF** uses uv and
+  fontTools to freeze the saved font at the selected integer weight, with
+  any other axes at their defaults. Changing weight alone requires no save.
 - **Compare:** place the same text in two settings. Use the last build, the
   saved build, or a TTF/OTF from disk. Before the first edit, the saved and
   current builds are identical.
@@ -31,7 +37,7 @@ Typed text and comparison files stay in the browser.
 - **Refine:** try spacing and trace edits, then inspect the resulting draft
   in either view. **Reset** drops all pending edits. **Save build** persists
   the project's font settings, regenerates proofs, and opens comparison.
-  **Download font** always downloads the saved TTF.
+  The header download always uses the saved TTF.
 
 ## Add another project
 
@@ -42,10 +48,12 @@ these, add `my-font/playground.json`:
 ```json
 {
   "name": "My Font",
-  "font": "MyFont-Regular.ttf"
+  "font": "MyFont-Regular.ttf",
+  "variable": "MyFont-Variable.ttf"
 }
 ```
 
+The optional `variable` filename takes precedence when the file exists.
 Keep generated files local by adding `dist/` to the project's `.gitignore`.
 For comparison, place the previous file at `dist/previous/MyFont-Regular.ttf`.
 No Python integration is required for preview, comparison or download.
@@ -60,11 +68,12 @@ one JSON response on stdout. See [Matt Hand's adapter](matt-hand/studio.py).
 | Action | Input | Output |
 | --- | --- | --- |
 | `state` | `{}` | `revision`, `entries`, `spacing` (bearing, space), `profile` (sigma, inset), and `overrides` keyed by sample ID |
-| `draft` | `revision`, `spacing`, `traces` keyed by sample ID (sigma, inset) | `font` (base64 TTF), `previews` (SVG strings keyed by changed sample ID) |
+| `draft` | `revision`, `spacing`, `traces` keyed by sample ID (sigma, inset) | `font` (base64 TTF), `previews` (SVG strings keyed by changed sample ID), updated `entries` for variable fonts |
 | `save` | Same as `draft` | Updated state after validation and persistence |
 
 Each entry has `char`, `variant` (one-based), `page`, `sample` and
 `selected_svg`. Provide `<sample>.png` and the named SVG in `dist/sources/`.
 Use letters, digits, hyphens and underscores in asset stems. This editor
 uses Matt Hand's scan-pixel controls; projects with different workflows can
-use the plain TTF mode.
+use the plain TTF mode. For variable inspection return the `em` in scan pixels
+and each entry's `glyph` (TTF post name), `box`, `ink_bounds` and `baseline`.

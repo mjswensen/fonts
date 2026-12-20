@@ -1,4 +1,4 @@
-# Matt Hand — test font 0.100
+# Matt Hand — Variable 0.200 and Regular 0.100
 
 With [uv](https://docs.astral.sh/uv/) installed, run from `matt-hand/`:
 
@@ -6,12 +6,40 @@ With [uv](https://docs.astral.sh/uv/) installed, run from `matt-hand/`:
 uv run --python 3.13 build.py
 ```
 
-Open `dist/proof.pdf` first. It compares a page 6 sentence with shaped type,
+Open `dist/weights.pdf` for the variable font and `dist/proof.pdf` for
+Regular. The latter compares a page 6 sentence with shaped type,
 shows 12–20 pt reading samples, and switches alternates and ligatures off
 and on. `dist/atlas.pdf` pairs every crop with its vector. On macOS, open
-`dist/MattHand-Regular.ttf` in Font Book, validate and install it, then
-try **Matt Hand** in a text editor. This build was tested on Linux;
+`dist/MattHand-Variable.ttf` in Font Book, validate and install it, then
+try **Matt Hand Variable** in an editor with variable-type controls. The
+original `dist/MattHand-Regular.ttf` installs as **Matt Hand**. Tested on Linux;
 Font Book installation and Core Text rendering still need a Mac check.
+
+## Continuous weight
+
+The `wght` axis ranges from Light (300) through Regular (400, default)
+and Medium (500) to SemiBold (600). The same 508 forms, kerning, ligatures,
+alternates and advances are available at every weight. The variable font
+keeps the original `glyf` outlines at 400 and allows additional vertical
+room for the heaviest strokes.
+
+The first build fits two compatible endpoint deltas for each outline.
+This can take several minutes. `dist/sources/weights.json` caches the fit,
+including local correction counts and any endpoint reductions. Builds
+reuse unchanged shapes. `uv run --python 3.13 build.py --variable`
+regenerates only the variable TTF and weight proof from an existing Regular
+and catalog. Use this after editing `[weight_offsets]` in `samples.toml`.
+Use a full build for changes to tracing or spacing.
+
+The fitter samples winding, nesting and intersections at 40 positions on
+each side of Regular, plus rounded intermediate coordinates. These are
+sampled checks, not a guarantee at every rendering size. The weight proof
+draws the compiled TTF through HarfBuzz with OpenType features enabled.
+To export a static intermediate weight without the playground:
+
+```sh
+uv run --python 3.13 ../playground/instance.py dist/MattHand-Variable.ttf 435 dist/MattHand-435.ttf
+```
 
 ## Coverage and shaping
 
@@ -36,8 +64,8 @@ editing. The spacing controls adjust the default bearing (explicit entries
 in `[bearings]` take precedence) and space advance. The tracing controls
 adjust Gaussian smoothing and edge inset for the selected sample only.
 Changes are in scan pixels. A preview recompiles the TTF from cached crops
-and outlines. Saving updates `samples.toml`, validates the new font,
-regenerates both PDFs, and keeps the last TTF in `dist/previous/`.
+and outlines. Saving updates `samples.toml`, validates the fonts,
+regenerates the PDFs, and keeps the last builds in `dist/previous/`.
 After manual changes to the scans or configuration, run the full build
 above and reload the playground before editing again.
 
@@ -82,6 +110,29 @@ Helvetica labels. Generated files stay local in `review/`:
   `dark_pixels` is a rough interior ink check, not a quality rating.
 - `U0065-3.png`, `U0065-3-A.svg`, etc.: untouched crops and corresponding
   vectors in crop coordinates. The catalog identifies the current selection.
+
+## Variable-weight exploration
+
+With the saved profile B build already in `dist/`, run from `matt-hand/`:
+
+```sh
+uv run --python 3.13 weight_proof.py
+```
+
+Open `review/variable-weight/proof.pdf` (locally ignored). Pages 1–2 show 19
+default forms at 64 pt, including `th` and `ff`. Page 3 sets the same words
+at 12, 16 and 24 pt with the saved advances, kerning and ligatures. Contextual
+alternates are off for the comparison. The 400 column uses the saved Regular
+outlines directly. The script only reads the existing TTF and source catalog
+and writes the proof.
+
+The trial fits normal offsets to the existing TrueType points, without
+changing contour order or on-curve flags. It limits the change in thin ink,
+tight counters and narrow openings, and backs off locally where sampled
+outlines would cross. The target per-edge offsets are −14 font units for 300
+and +28 for 600 (−1.4 and +2.8 source scan pixels); 500 is halfway from 400
+to 600. This approved study uses floating-point outlines; the compiled
+font fits integer deltas and checks the result after rounding.
 
 ## Inspection notes
 

@@ -70,7 +70,7 @@
           <Columns2 size={16}/>Compare
         </button>
         <a class="primary" href={`/api/${encodeURIComponent(project.id)}/font`} download={project.font}>
-          <Download size={16}/>Download<span class="wide"> font</span>
+          <Download size={16}/>Download<span class="wide">{project.weight ? ' variable' : ' font'}</span>
         </a>
       </div>
     {/if}

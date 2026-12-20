@@ -1,5 +1,6 @@
 {
   "name": "Matt Hand",
   "font": "MattHand-Regular.ttf",
+  "variable": "MattHand-Variable.ttf",
   "adapter": true
 }

@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@lucide/svelte": "^1.94.0",
+    "opentype.js": "^2.0.2",
     "svelte": "^5.46.4"
   },
   "devDependencies": {

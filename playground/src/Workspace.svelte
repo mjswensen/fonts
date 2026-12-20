@@ -4,6 +4,7 @@
     AlignRight, SlidersHorizontal, Save, PencilLine, Check, LoaderCircle } from '@lucide/svelte'
   import Inspector from './Inspector.svelte'
   import { presets } from './presets.js'
+  import { parse } from 'opentype.js/dist/opentype.mjs'
 
   let { project, compare, reference, savedReference, busy = $bindable(), dirty = $bindable(),
     text = $bindable(), size = $bindable(), leading = $bindable(), features = $bindable(), onsave } = $props()
@@ -24,6 +25,12 @@
   let current = $state('')
   let draft = $state('')
   let previous = $state('')
+  let axis = $derived(project.weight)
+  let weight = $derived(axis?.regular ?? 400)
+  let comparisonWeight = $derived(axis?.regular ?? 400)
+  let savedOutlines = $state.raw()
+  let draftOutlines = $state.raw()
+  let draftEntries = $state.raw()
   let applied = $state(false)
   let timer, serial = 0
   const faces = {}
@@ -34,8 +41,14 @@
   let missing = $derived(model ? [...new Set([...text].filter(c => !/\s/.test(c) && !model.entries.some(row => row.char === c)))].join(' ') : '')
 
   async function loadFace(key, source, requestId) {
-    const face = await new FontFace(`${key}${++serial}`, source).load()
+    const data = await fetch(source).then(response => response.arrayBuffer())
+    const face = await new FontFace(`${key}${++serial}`, data).load()
     if (requestId !== undefined && requestId !== generation) return ''
+    if (axis && project.adapter && key !== 'Previous') {
+      const outlines = parse(data)
+      if (key === 'Saved') savedOutlines = outlines
+      else draftOutlines = outlines
+    }
     if (faces[key]) document.fonts.delete(faces[key])
     document.fonts.add(face)
     faces[key] = face
@@ -53,8 +66,8 @@
 
   async function refresh(saved) {
     const stamp = Date.now()
-    current = await loadFace('Saved', `url("${api}/font?v=${stamp}")`)
-    if (project.previous || saved) previous = await loadFace('Previous', `url("${api}/previous?v=${stamp}")`)
+    current = await loadFace('Saved', `${api}/font?v=${stamp}`)
+    if (project.previous || saved) previous = await loadFace('Previous', `${api}/previous?v=${stamp}`)
     if (project.adapter) {
       model = saved ?? await request('state')
       spacing = {...model.spacing}
@@ -92,9 +105,10 @@
       try {
         const result = await request('draft', changes())
         if (id !== generation) return
-        const family = await loadFace('Draft', `url(data:font/ttf;base64,${result.font})`, id)
+        const family = await loadFace('Draft', `data:font/ttf;base64,${result.font}`, id)
         if (id !== generation) return
         draft = family
+        draftEntries = result.entries
         previews = result.previews
         message = 'Unsaved preview'
         applied = true
@@ -116,6 +130,7 @@
   function reset() {
     size = 36
     leading = 1.55
+    weight = comparisonWeight = axis?.regular ?? 400
     features = { calt: true, liga: true, kern: true }
     align = 'left'
     lines = true
@@ -150,7 +165,7 @@
 {#snippet slider(label, value, min, max, step, unit, update)}
   <label class="slider">
     <span>{label}<output>{value}{unit}</output></span>
-    <input type="range" {min} {max} {step} {value} style:--fill={`${100*(value-min)/(max-min)}%`}
+    <input type="range" aria-label={label} {min} {max} {step} {value} style:--fill={`${100*(value-min)/(max-min)}%`}
       oninput={e => update(e.currentTarget.valueAsNumber)} />
   </label>
 {/snippet}
@@ -174,16 +189,21 @@
       {/if}
     </div>
     {#if inspecting}
-      <Inspector {api} {model} {previews} bind:selected/>
+      <Inspector {api} {model} {previews} bind:selected {weight}
+        outlines={draft ? draftOutlines : savedOutlines} entries={draft ? draftEntries : model.entries}/>
     {:else}
-      <div class={['writing', {lines,compare}]}>
+      <div class={['writing', {lines,compare,parallel:compare && axis && !reference}]}>
         {#if compare}
-          <div class="caption">{reference || (previous && !savedReference ? 'Previous build' : 'Saved build')}</div>
-          <div class="sample" style:font-family={reference ? 'Uploaded' : previous && !savedReference ? previous : current}>{text}</div>
-          <div class="caption">{draft ? 'Draft' : 'Current build'} · editable</div>
+          <div class="caption">{reference || (previous && !savedReference ? 'Previous build' : 'Saved build')}
+            {#if axis && !reference} · {comparisonWeight}{/if}
+          </div>
+          <textarea class="sample" readonly aria-label="Reference text preview" value={text}
+            style:font-family={reference ? 'Uploaded' : previous && !savedReference ? previous : current}
+            style:font-variation-settings={axis && !reference ? `"wght" ${comparisonWeight}` : 'normal'}></textarea>
+          <div class="caption">{draft ? 'Draft' : 'Current build'}{axis ? ` · ${weight}` : ''} · editable</div>
         {/if}
         <textarea aria-label="Editable text preview" class="sample" spellcheck="false" placeholder="Write something here…"
-          style:font-family={draft || current} bind:value={text}></textarea>
+          style:font-family={draft || current} style:font-variation-settings={axis ? `"wght" ${weight}` : 'normal'} bind:value={text}></textarea>
       </div>
       <div class="foot">
         <PencilLine size={15}/> {Array.from(text).length} characters
@@ -203,6 +223,26 @@
       <button class="icon" disabled={busy} onclick={reset}><RotateCcw size={14}/>Reset</button>
     </div>
     <fieldset disabled={busy}>
+      {#if axis}
+        <section class="weights">
+          {@render slider('Weight',weight,axis.min,axis.max,1,'',v => weight=v)}
+          <div class="presets">
+            {#each axis.presets as preset (preset.value)}
+              <button aria-pressed={weight===preset.value} onclick={() => weight=preset.value}>{preset.label}</button>
+            {/each}
+          </div>
+          {#if compare && !reference}
+            {@render slider('Reference weight',comparisonWeight,axis.min,axis.max,1,'',v => comparisonWeight=v)}
+          {/if}
+          {#if !dirty}
+            <a class="link" href={`${api}/instance/${weight}`} download={`${project.id}-${weight}.ttf`}>
+              Export static TTF · {weight}
+            </a>
+          {:else}
+            <p>Save the build to export this weight.</p>
+          {/if}
+        </section>
+      {/if}
       {#if inspecting}
         <section>
           <h3>Trace · {selected}</h3>
