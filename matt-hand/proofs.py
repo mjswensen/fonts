@@ -21,8 +21,7 @@ def proof(root, font, shape, upm, entries):
         page.insert_text((38, y), text, fontsize=10, color=blue)
         page.draw_line((38, y+8), (642, y+8), color=(.8, .85, .87), width=.5)
 
-    def run(y, text, size, **options):
-        x = 38
+    def run(y, text, size, *, x=38, **options):
         commands = [f"BT /Matt {size} Tf"]
         for gid, advance in shape(text, **options):
             if not gid:
@@ -71,6 +70,14 @@ def proof(root, font, shape, upm, entries):
     label(630, "Contextual alternates   /   consecutive repetitions")
     run(686, "aaaaaa  eeeeee  gggggg  iiiiii", 30)
     run(747, "MMMMMM  6666  8888  ????", 27)
+    symbols = [row["char"] for row in entries if row.get("symbol") and row["variant"] == 1]
+    for start in range(0, len(symbols), 56):
+        page = sheet("Hand-drawn symbols")
+        for slot, char in enumerate(symbols[start:start+56]):
+            row, column = divmod(slot, 8)
+            x, y = 38 + 76*column, 105 + 104*row
+            page.insert_text((x, y), f"U+{ord(char):04X}", fontsize=10, color=blue)
+            run(y+44, char, 23, x=x, calt=False)
     doc.save(font.parent / "proof.pdf", deflate=True, no_new_id=True)
 
     # Keep the source atlas separate from the compact reading proof.
@@ -81,7 +88,7 @@ def proof(root, font, shape, upm, entries):
             page = sheet("Source   /   outline")
         x, y = 34+310*(slot % 2), 72+61*(slot//2)
         char = entry["char"]
-        title = char if char.isascii() else f"U+{ord(char):04X}"
+        title = char if char.isascii() and not entry.get("symbol") else f"U+{ord(char):04X}"
         page.insert_text((x, y+24), title, fontsize=10, color=blue)
         page.insert_text((x, y+39), f'p{entry["page"]} v{entry["variant"]}', fontsize=8)
         source = font.parent / "sources"

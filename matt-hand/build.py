@@ -11,8 +11,10 @@ import json
 import sys
 from collections import defaultdict
 from statistics import median
+from unicodedata import category
 from xml.etree import ElementTree
 
+import cv2
 import numpy as np
 import uharfbuzz as hb
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
@@ -27,7 +29,8 @@ from fontTools.ttLib import TTFont
 from PIL import Image
 
 from proofs import proof
-from review import CONFIG, DEFAULT_PROFILE, ROOT, catalog, trace
+from review import CONFIG, DEFAULT_PROFILE, ROOT, catalog, register, trace_sample
+from symbol_sheet import CELLS, MARKS
 from variable import compile_variable, VARIABLE
 
 DIST = ROOT / "dist"
@@ -39,7 +42,10 @@ UPM = METRICS["em"] * SCALE
 
 
 def sources():
-    yield from catalog(OUT, full=True)
+    worksheet_chars = set()
+    for entry, gray in catalog(OUT, full=True):
+        worksheet_chars.add(entry["char"])
+        yield entry, gray
     with Image.open(ROOT / "scans/page-05.png") as scan:
         for chars, boxes in CONFIG["ligatures"].items():
             for variant, box in enumerate(boxes, 1):
@@ -47,15 +53,62 @@ def sources():
                 crop = scan.crop(box)
                 crop.save(OUT / f"{name}.png")
                 yield dict(page=5, char=chars, variant=variant, box=box, sample=name,
-                           selected_svg=f"{name}-{DEFAULT_PROFILE}.svg"), np.asarray(crop.convert("L"))
+                            selected_svg=f"{name}-{DEFAULT_PROFILE}.svg"), np.asarray(crop.convert("L"))
+    yield from symbol_sources(worksheet_chars)
+
+
+def symbol_sources(worksheet_chars):
+    pages = defaultdict(list)
+    for char, settings in CONFIG.get("symbols", {}).items():
+        if len(char) != 1 or not (char.isprintable() or category(char) == "Co") or char.isspace():
+            raise ValueError(f"Expected one printable Unicode character for symbol: {char!r}")
+        if char in worksheet_chars:
+            raise ValueError(f"Symbol {char!r} already has worksheet samples")
+        page = settings["page"]
+        if type(page) is not int or page < 1:
+            raise ValueError(f"Invalid scan page for symbol {char!r}: {page!r}")
+        if ("cells" in settings) == ("boxes" in settings):
+            raise ValueError(f"Specify cells or boxes for symbol {char!r}")
+        regions = settings.get("cells", settings.get("boxes"))
+        if not regions:
+            raise ValueError(f"No samples configured for symbol {char!r}")
+        pages[page].append((char, regions, "cells" in settings))
+
+    for page, symbols in pages.items():
+        with Image.open(ROOT / f"scans/page-{page:02}.png") as scan:
+            transform = register(scan, MARKS) if any(grid for _, _, grid in symbols) else None
+            for char, regions, grid in symbols:
+                for variant, region in enumerate(regions, 1):
+                    name = f"U{ord(char):04X}-{variant}"
+                    if grid:
+                        if type(region) is not int or region not in CELLS:
+                            raise ValueError(f"Invalid worksheet cell for {name}: {region!r}")
+                        left, top, right, bottom = CELLS[region]
+                        corners = np.float32([[(left, top), (right, top), (left, bottom), (right, bottom)]])
+                        bounds = cv2.perspectiveTransform(corners, transform)[0]
+                        box = np.rint([*bounds.min(axis=0), *bounds.max(axis=0)]).astype(int).tolist()
+                    else:
+                        box = region
+                    if len(box) != 4 or any(type(value) is not int for value in box):
+                        raise ValueError(f"Expected four scan pixel coordinates for {name}")
+                    left, top, right, bottom = box
+                    if not (0 <= left < right <= scan.width and 0 <= top < bottom <= scan.height):
+                        raise ValueError(f"Crop outside scan for {name}: {box}")
+                    crop = scan.crop(box)
+                    crop.save(OUT / f"{name}.png")
+                    entry = dict(page=page, char=char, variant=variant, box=box, sample=name,
+                                 symbol=True, selected_svg=f"{name}-{DEFAULT_PROFILE}.svg")
+                    yield entry, np.asarray(crop.convert("L"))
 
 
 def extract():
     OUT.mkdir(parents=True, exist_ok=True)
     entries = []
     for entry, gray in sources():
-        settings = CONFIG["profiles"][DEFAULT_PROFILE] | CONFIG["overrides"].get(entry["sample"], {})
-        svg = trace(gray, **settings)
+        try:
+            svg = trace_sample(entry, gray)
+        except ValueError as error:
+            raise ValueError(f'{entry["sample"]} on scan page {entry["page"]}: {error}') from error
         (OUT / entry["selected_svg"]).write_text(svg)
         entries.append(entry)
     return entries
@@ -69,8 +122,8 @@ def outline(entry, source):
     pen.replay(bounds)
     entry["ink_bounds"] = list(bounds.bounds)
     x, y, r, b = bounds.bounds
-    _, top, _, bottom = entry["box"]
-    if y <= 0 or b >= bottom-top or x >= r:
+    left, top, right, bottom = entry["box"]
+    if y <= 0 or b >= bottom-top or x >= r or (entry.get("symbol") and (x <= 0 or r >= right-left)):
         raise ValueError(f'Check crop: {entry["sample"]}')
     return pen
 
@@ -79,7 +132,9 @@ def placement(char, entry, typical):
     x, y, r, b = entry["ink_bounds"]
     bearing = CONFIG["bearings"].get(char, METRICS["bearing"])
     drop = CONFIG["drop"].get(char, 0)
-    if char in "\"'`^°*":
+    if entry.get("symbol"):
+        drop = CONFIG["drop"].get(char, (b-y)/2-45)
+    elif char in "\"'`^°*":
         drop = b-y-98
     elif char in "-–—~+=<>":
         drop = (b-y)/2-38
@@ -110,9 +165,12 @@ def glyphs(entries, source):
         rows.sort(key=lambda e: e["variant"] != first)
         pens = [outline(row, source) for row in rows]
         typical = median(row["ink_bounds"][3] for row in rows)
-        base = f"uni{ord(char):04X}" if len(char) == 1 else "_".join(char)
         if len(char) == 1:
-            cmap[ord(char)] = base
+            codepoint = ord(char)
+            prefix = "uni" if codepoint <= 0xFFFF else "u"
+            cmap[codepoint] = base = f"{prefix}{codepoint:04X}"
+        else:
+            base = "_".join(char)
         for i, (row, path) in enumerate(zip(rows, pens)):
             name = base if i == 0 else f"{base}.alt{i}"
             names[char].append(name)
@@ -196,14 +254,19 @@ def validate(entries, path=FONT):
 
     with TTFont(path, checkChecksums=2) as tt:
         tt.ensureDecompiled()
-        assert len(tt.getBestCmap()) == 102
-        assert len(entries) == 504 + sum(map(len, CONFIG["ligatures"].values()))
+        symbol_counts = defaultdict(int)
+        for row in entries:
+            if row.get("symbol"):
+                symbol_counts[row["char"]] += 1
+        assert len(tt.getBestCmap()) == 102 + len(symbol_counts)
+        assert len(entries) == 504 + sum(map(len, CONFIG["ligatures"].values())) + sum(symbol_counts.values())
         for row in entries:
             glyph = tt["glyf"][row["glyph"]]
             assert glyph.numberOfContours > 0
             assert glyph.yMin >= tt["hhea"].descent and glyph.yMax <= tt["hhea"].ascent
             if row["variant"] == 1 and len(row["char"]) == 1:
-                text = row["char"] * (6 if row["page"] < 4 else 4)
+                count = symbol_counts.get(row["char"], 6 if row["page"] < 4 else 4)
+                text = row["char"] * count
                 ids = {gid for gid, _ in shape(text, liga=False)}
                 assert 0 not in ids and len(ids) == len(text), text
                 assert len({gid for gid, _ in shape(text, calt=False, liga=False)}) == 1

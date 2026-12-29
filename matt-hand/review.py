@@ -22,18 +22,14 @@ CONFIG = tomllib.loads((ROOT / "samples.toml").read_text())
 DEFAULT_PROFILE = CONFIG["default_profile"]
 
 
-def register(scan, drawings):
-    # Four pairs of horizontal and vertical registration strokes in the PDF.
+def register(scan, points):
+    # Four registration crosses at known worksheet coordinates.
     template = np.zeros((75, 75), np.uint8)
     cv2.line(template, (12, 37), (62, 37), 255, 5)
     cv2.line(template, (37, 12), (37, 62), 255, 5)
-    points, observed = [], []
-    for d in drawings:
-        r = d["rect"]
-        if r.width != 6 or r.height != 0:
-            continue
-        points.append((r.x0 + 3, r.y0))
-        x, y = (round(v * 600 / 72) - 120 for v in points[-1])
+    observed = []
+    for point in points:
+        x, y = (round(v * 600 / 72) - 120 for v in point)
         patch = 255 - np.asarray(scan.crop((x, y, x+240, y+240)).convert("L"))
         scores = cv2.matchTemplate(patch, template, cv2.TM_CCOEFF_NORMED)
         _, score, _, (dx, dy) = cv2.minMaxLoc(scores)
@@ -49,10 +45,12 @@ def catalog(output=OUT, full=False):
             page = blank[n-1]
             drawings = page.get_drawings()
             boxes = [d["rect"] for d in drawings if d["items"][0][0] == "re"]
+            marks = [(r.x0 + 3, r.y0) for d in drawings
+                     if (r := d["rect"]).width == 6 and r.height == 0]
             labels = [w[4] for w in page.get_text("words") if 115 < w[1] < 730]
             assert len(boxes) == repeats * len(labels)
             with Image.open(ROOT / f"scans/page-{n:02}.png") as scan:
-                transform = register(scan, drawings)
+                transform = register(scan, marks)
                 for i, box in enumerate(boxes):
                     char, variant = labels[i // repeats], i % repeats + 1
                     corners = np.float32([[list(box.tl), list(box.br)]])
@@ -105,6 +103,13 @@ def trace(gray, sigma, cutoff, inset, tolerance, left=65, right=-15):
     h, w = gray.shape
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">'
             f'<path fill-rule="evenodd" d="{" ".join(commands)}"/></svg>')
+
+
+def trace_sample(entry, gray):
+    settings = CONFIG["profiles"][DEFAULT_PROFILE]
+    if entry.get("symbol"):
+        settings = settings | dict(left=0, right=gray.shape[1])
+    return trace(gray, **(settings | CONFIG["overrides"].get(entry["sample"], {})))
 
 
 def proof(samples):

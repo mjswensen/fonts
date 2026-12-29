@@ -57,6 +57,8 @@ The optional `variable` filename takes precedence when the file exists.
 Keep generated files local by adding `dist/` to the project's `.gitignore`.
 For comparison, place the previous file at `dist/previous/MyFont-Regular.ttf`.
 No Python integration is required for preview, comparison or download.
+To collect extra hand-drawn glyphs for a project, use the reusable
+[optional symbol sheet](matt-hand/README.md#optional-symbol-sheet).
 
 ### Optional editing adapter
 

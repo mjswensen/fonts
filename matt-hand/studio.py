@@ -11,7 +11,7 @@ import tomlkit
 from PIL import Image
 
 from proofs import proof
-from review import CONFIG, DEFAULT_PROFILE, ROOT, trace
+from review import CONFIG, DEFAULT_PROFILE, ROOT, trace_sample
 from variable import compile_variable
 
 SETTINGS = ROOT / "samples.toml"
@@ -52,9 +52,8 @@ def edit(data, entries, stage):
             value = bounded(changes[key], *limits)
             doc["overrides"][name][key] = value
             CONFIG["overrides"].setdefault(name, {})[key] = value
-        options = CONFIG["profiles"][DEFAULT_PROFILE] | CONFIG["overrides"][name]
         with Image.open(stage / "sources" / f"{name}.png") as crop:
-            svg = trace(np.asarray(crop.convert("L")), **options)
+            svg = trace_sample(row, np.asarray(crop.convert("L")))
         (stage / "sources" / row["selected_svg"]).write_text(svg)
         previews[name] = svg
     return tomlkit.dumps(doc), previews

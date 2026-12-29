@@ -48,6 +48,17 @@ I = [1]
 th = [[445, 1120, 845, 1360], [2670, 1120, 3070, 1360]]
 ff = [[400, 2860, 800, 3100], [2680, 2860, 3080, 3100]]
 
+# Existing doodles use scan pixel bounds. For an optional printed symbol
+# sheet, use numbered cells instead: "☀" = { page = 8, cells = [1, 2] }
+[symbols]
+"♡" = { page = 7, boxes = [[500, 5520, 710, 5760]] }
+"☺" = { page = 7, boxes = [[860, 5520, 1070, 5760]] }
+"☆" = { page = 7, boxes = [[1170, 5520, 1450, 5760]] }
+"→" = { page = 7, boxes = [[1510, 5520, 1740, 5760]] }
+"←" = { page = 7, boxes = [[1840, 5520, 2110, 5760]] }
+"↑" = { page = 7, boxes = [[2190, 5520, 2350, 5760]] }
+"↓" = { page = 7, boxes = [[2460, 5520, 2610, 5760]] }
+
 # Measurements in scan pixels. Positive drop extends below the baseline.
 [metrics]
 em = 160

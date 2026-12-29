@@ -9,7 +9,8 @@ uv run --python 3.13 build.py
 Open `dist/weights.pdf` for the variable font and `dist/proof.pdf` for
 Regular. The latter compares a page 6 sentence with shaped type,
 shows 12–20 pt reading samples, and switches alternates and ligatures off
-and on. `dist/atlas.pdf` pairs every crop with its vector. On macOS, open
+and on. Both proofs include the hand-drawn symbols; `dist/atlas.pdf`
+pairs every crop with its vector. On macOS, open
 `dist/MattHand-Variable.ttf` in Font Book, validate and install it, then
 try **Matt Hand Variable** in an editor with variable-type controls. The
 original `dist/MattHand-Regular.ttf` installs as **Matt Hand**. Tested on Linux;
@@ -18,7 +19,7 @@ Font Book installation and Core Text rendering still need a Mac check.
 ## Continuous weight
 
 The `wght` axis ranges from Light (300) through Regular (400, default)
-and Medium (500) to SemiBold (600). The same 508 forms, kerning, ligatures,
+and Medium (500) to SemiBold (600). The same 515 forms, kerning, ligatures,
 alternates and advances are available at every weight. The variable font
 keeps the original `glyf` outlines at 400 and allows additional vertical
 room for the heaviest strokes.
@@ -44,9 +45,11 @@ uv run --python 3.13 ../playground/instance.py dist/MattHand-Variable.ttf 435 di
 ## Coverage and shaping
 
 - 100 worksheet characters: six forms per letter, four per digit or symbol.
-  Ordinary and nonbreaking spaces share one advance. No dedicated curly
-  quotes, accented letters or page 7 doodles; smart punctuation may trigger
-  fallback. Use straight quotes when checking coverage.
+  Ordinary and nonbreaking spaces share one advance. Seven more characters
+  come from the page 7 doodles: `♡ ☺ ☆ → ← ↑ ↓`. Type or paste those exact
+  characters into text set in Matt Hand; no OpenType feature is required.
+  No dedicated curly quotes or accented letters; smart punctuation may
+  trigger fallback. Use straight quotes when checking coverage.
 - `liga` uses two scanned forms each of `th` and `ff` from page 5.
   `calt` cycles through available forms based on preceding glyphs.
   Repetitions can recur, especially in applications that shape one word
@@ -56,6 +59,36 @@ uv run --python 3.13 ../playground/instance.py dist/MattHand-Variable.ttf 435 di
 - The build reopens the TTF with fontTools, checks contours and vertical
   bounds, and uses HarfBuzz to check all variant cycles, both ligatures and
   a kerning pair. The proof embeds the font and positions shaped glyphs.
+
+## Optional symbol sheet
+
+The included doodles use crop coordinates in `[symbols]` in `samples.toml`.
+To collect more symbols, or to reuse the blank worksheet with another font,
+generate the one-page US Letter PDF:
+
+```sh
+uv run --python 3.13 symbol_sheet.py
+```
+
+Print `dist/symbol-sheet.pdf` at actual size (100%). Draw one symbol per
+numbered box, between the height ticks, and leave any unused boxes blank.
+Scan the full sheet in color at 600 dpi with all four registration crosses
+visible. For Matt Hand, save it as `scans/page-08.png` and add mappings
+under the existing `[symbols]` table:
+
+```toml
+"☀" = { page = 8, cells = [1] }
+"☂" = { page = 8, cells = [2, 3] }
+```
+
+Each key is the exact character to type. Use its standard Unicode code
+point when there is one; for a custom doodle, choose a stable Private Use
+character (for example, U+E000, written as `"\uE000"` in TOML). Multiple
+cells for the same character supply variants. For an existing free-form
+scan, use `boxes = [[left, top, right, bottom]]` in scan pixels instead.
+The build only reads pages and cells referenced in the config, so no
+supplemental scan is needed to build the stock font. Rerun the full build
+after adding or changing mappings.
 
 ## Refinement
 
@@ -141,8 +174,8 @@ crosses map PDF boxes to each scan without resampling the pen strokes.
 The 504 cells on pages 2–4 all show ink: 52 letters × 6 and 48 digits
 and symbols × 4. No apparent blanks. Check very faint periods, colons
 and apostrophes individually, and keep the three dash lengths distinct.
-Curly quotes and accented letters have no dedicated boxes. Page 7 adds
-an unlabeled heart, smile, star and four arrows; confirm mappings later.
+Curly quotes and accented letters have no dedicated boxes. The seven
+unlabeled doodles on page 7 are mapped in `[symbols]`.
 
 The guides are faint enough to separate for these samples. A simple dark
 threshold breaks light upstrokes. Both trials admit pale ink, then trim

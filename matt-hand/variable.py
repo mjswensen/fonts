@@ -52,9 +52,10 @@ def compile_variable(folder, entries, overrides, *, proof=True):
         buffer = BytesIO()
         fb.save(buffer)
     data = buffer.getvalue()
-    check(folder, data, records)
+    symbols = [row["char"] for row in entries if row.get("symbol") and row["variant"] == 1]
+    check(folder, data, records, symbols)
     if proof:
-        weight_proof(folder, data)
+        weight_proof(folder, data, symbols)
     target = folder / VARIABLE
     if target.exists() and target.read_bytes() != data:
         (folder / "previous").mkdir(exist_ok=True)
@@ -71,7 +72,7 @@ def run(font, text):
     return [(i.codepoint, p.x_advance) for i, p in zip(buf.glyph_infos, buf.glyph_positions)]
 
 
-def check(folder, data, records):
+def check(folder, data, records, symbols):
     with TTFont(folder / REGULAR) as regular, TTFont(BytesIO(data), checkChecksums=2) as vf:
         vf.ensureDecompiled()
         for tag in ("glyf", "hmtx", "cmap", "GSUB", "GPOS"):
@@ -80,7 +81,7 @@ def check(folder, data, records):
         for name in records:
             if len(vf["gvar"].variations[name]) != 2:
                 raise ValueError(f"Missing weight master: {name}")
-    sample = "To the coffee shop! 8888 eeeeee"
+    sample = " ".join(["To the coffee shop! 8888 eeeeee", *symbols])
     ref = run(hb.Font(hb.Face((folder / REGULAR).read_bytes())), sample)
     font = hb.Font(hb.Face(data))
     for weight in (300, 345, 400, 435, 500, 555, 600):
@@ -89,20 +90,24 @@ def check(folder, data, records):
             raise ValueError(f"Shaping changed at {weight}")
 
 
-def weight_proof(folder, data):
+def weight_proof(folder, data, symbols):
     """Shape and draw the actual variable font, including alternates and kerning."""
     face = hb.Face(data)
     font = hb.Font(face)
+    sections = [
+        ("Reading sizes", [(12, "A little coffee, a good book, and a quiet afternoon."),
+                           (16, "The quick brown fox jumps over the lazy dog."),
+                           (24, "the letter   ff   coffee   8888   &&")]),
+        ("Character set", [(19, "abcdefghijklmnopqrstuvwxyz"),
+                           (19, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
+                           (17, "0123456789   $5.00   7:30   % # @ & !?"),
+                           (17, "€£¢°   '\"`   ()[]{}   /\\   -–—   +=*_<>|~^   ,.:;")]),
+    ]
+    symbol_lines = [(24, "  ".join(symbols[i:i+12])) for i in range(0, len(symbols), 12)]
+    for i in range(0, len(symbol_lines), 4):
+        sections.append(("Hand-drawn symbols", symbol_lines[i:i+4]))
     with pdf.open() as doc:
-        for section, lines in [
-            ("Reading sizes", [(12, "A little coffee, a good book, and a quiet afternoon."),
-                               (16, "The quick brown fox jumps over the lazy dog."),
-                               (24, "the letter   ff   coffee   8888   &&")]),
-            ("Character set", [(19, "abcdefghijklmnopqrstuvwxyz"),
-                               (19, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
-                               (17, "0123456789   $5.00   7:30   % # @ & !?"),
-                               (17, "€£¢°   '\"`   ()[]{}   /\\   -–—   +=*_<>|~^   ,.:;")]),
-        ]:
+        for section, lines in sections:
             width = max(650, *(110 + sum(a for _, a in run(font, text))*size/face.upem
                                for size, text in lines))
             page = doc.new_page(width=width, height=820)
