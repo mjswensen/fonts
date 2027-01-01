@@ -16,6 +16,15 @@ try **Matt Hand Variable** in an editor with variable-type controls. The
 original `dist/MattHand-Regular.ttf` installs as **Matt Hand**. Tested on Linux;
 Font Book installation and Core Text rendering still need a Mac check.
 
+## GitHub releases
+
+Each push to `main` builds and validates Matt Hand in GitHub Actions, then
+publishes `MattHand-Variable.ttf` and `MattHand-Variable.ttf.sha256` in a
+[GitHub release](https://github.com/mjswensen/fonts/releases). Tags use
+`matt-hand-build-<run number>`, so new builds can ship without changing the
+font's embedded version. Rerunning the same workflow run keeps its tag and
+leaves a published release intact.
+
 ## Continuous weight
 
 The `wght` axis ranges from Light (300) through Regular (400, default)

@@ -1,0 +1,63 @@
+name: Release Matt Hand
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          cache-dependency-glob: matt-hand/build.py
+
+      - name: Build and validate the font
+        run: uv run --python 3.13 matt-hand/build.py
+
+      - name: Checksum the release asset
+        working-directory: matt-hand/dist
+        run: sha256sum MattHand-Variable.ttf > MattHand-Variable.ttf.sha256
+
+      - name: Publish GitHub release
+        working-directory: matt-hand/dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          tag="matt-hand-build-${GITHUB_RUN_NUMBER}"
+          assets=(MattHand-Variable.ttf MattHand-Variable.ttf.sha256)
+
+          if release=$(gh release view "$tag" --json targetCommitish,isDraft \
+              --jq '[.targetCommitish, .isDraft] | @tsv' 2>&1); then
+            read -r target is_draft <<< "$release"
+            if [[ "$target" != "$GITHUB_SHA" ]]; then
+              echo "Release $tag already belongs to another commit: $target" >&2
+              exit 1
+            fi
+            if [[ "$is_draft" == false ]]; then
+              echo "Release $tag is already published."
+              exit 0
+            fi
+
+            gh release upload "$tag" "${assets[@]}" --clobber
+            gh release edit "$tag" --draft=false
+          elif [[ "$release" == "release not found" ]]; then
+            gh release create "$tag" "${assets[@]}" \
+              --target "$GITHUB_SHA" \
+              --title "Matt Hand build ${GITHUB_RUN_NUMBER}" \
+              --notes "Matt Hand Variable built from ${GITHUB_SHA}."
+          else
+            echo "$release" >&2
+            exit 1
+          fi
