@@ -25,6 +25,9 @@ publishes `MattHand-Variable.ttf` and `MattHand-Variable.ttf.sha256` in a
 font's embedded version. Rerunning the same workflow run keeps its tag and
 leaves a published release intact.
 
+To ship a build through Homebrew, update the build number and the published
+TTF checksum in [`Casks/font-matt-hand.rb`](../Casks/font-matt-hand.rb).
+
 ## Continuous weight
 
 The `wght` axis ranges from Light (300) through Regular (400, default)

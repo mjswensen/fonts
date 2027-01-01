@@ -3,6 +3,18 @@
 Each typeface lives in its own directory. The [playground](playground/) is
 a shared local Svelte/Vite app. It discovers built fonts on page load.
 
+## Install with Homebrew
+
+On macOS, install [Matt Hand Variable](matt-hand/) from this repository's tap:
+
+```sh
+brew tap mjswensen/fonts https://github.com/mjswensen/fonts.git
+brew install --cask mjswensen/fonts/font-matt-hand
+```
+
+Use `brew update` and `brew upgrade --cask mjswensen/fonts/font-matt-hand`
+when a new version is available in the tap.
+
 ## Run locally
 
 Install Node.js 22.12+ and [uv](https://docs.astral.sh/uv/). From this
